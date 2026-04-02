@@ -8,7 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.stream.Stream;
 
-public class SetupUtils {
+public class SystemSetup {
     private static final String PORTABLE_GIT_URL = "https://github.com/git-for-windows/git/releases/download/v2.53.0.windows.2/PortableGit-2.53.0.2-64-bit.7z.exe";
     private static final String BUILDTOOLS_URL = "https://hub.spigotmc.org/jenkins/job/BuildTools/lastBuild/artifact/target/BuildTools.jar";
     private static final String PORTABLE_FILENAME = "PortableGit.exe";
@@ -39,7 +39,7 @@ public class SetupUtils {
         return true;
     }
 
-    public static boolean checkPortableGitInstallerExists(String folder){
+    private static boolean checkPortableGitInstallerExists(String folder){
         // no .exe installer
 //        if(!Files.exists(Paths.get(folder, PORTABLE_FILENAME)))
 //            return false;
@@ -53,7 +53,7 @@ public class SetupUtils {
         downloadFile(folder, BUILDTOOLS_FILENAME, BUILDTOOLS_URL);
     }
 
-    public static void downloadPortableGit(String folder){
+    private static void downloadPortableGit(String folder){
         if(checkPortableGitInstallerExists(folder))
             return;
 
@@ -61,6 +61,8 @@ public class SetupUtils {
     }
 
     public static void installPortableGit(String folder){
+        downloadPortableGit(folder);
+
         if(checkPortableGitExists(folder))
             return;
 
@@ -87,6 +89,5 @@ public class SetupUtils {
 //            e.printStackTrace();
         }
     }
-
 
 }
