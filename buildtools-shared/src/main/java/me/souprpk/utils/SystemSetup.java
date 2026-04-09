@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.stream.Stream;
 
 public class SystemSetup {
+    private static final String MAVEN_URL = "https://archive.apache.org/dist/maven/maven-3/3.9.6/binaries/apache-maven-3.9.6-bin.zip";
     private static final String PORTABLE_GIT_URL = "https://github.com/git-for-windows/git/releases/download/v2.53.0.windows.2/PortableGit-2.53.0.2-64-bit.7z.exe";
     private static final String BUILDTOOLS_URL = "https://hub.spigotmc.org/jenkins/job/BuildTools/lastBuild/artifact/target/BuildTools.jar";
     private static final String PORTABLE_FILENAME = "PortableGit.exe";
@@ -67,6 +68,7 @@ public class SystemSetup {
             return;
 
         ProcessBuilder builder = new ProcessBuilder();
+        builder.directory(new File(folder));
         builder.command("cmd.exe", "/c", PORTABLE_FILENAME, "-y");
 
         try {

@@ -8,6 +8,9 @@ import org.apache.commons.cli.*;
 import org.apache.commons.cli.help.HelpFormatter;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Arrays;
 
 public class Main {
@@ -38,7 +41,7 @@ public class Main {
         Option help = new Option("h", "help", false, "prints this help message");
         Option versions = new Option("v", "versions", true, "which versions to compile, ex. 1.18,1.19");
         Option threads = new Option("t", "threads", true, "how many threads to use, default: -1 (all available)");
-        Option output = new Option("f", "folder", true, "build output folder");
+        Option output = new Option("o", "output", true, "build output folder");
 
         Options options = new Options();
         options.addOption(help);
@@ -65,8 +68,12 @@ public class Main {
         if(cmd.hasOption(threads))
             thread_count = cmd.getParsedOptionValue(threads);
 
-        if(cmd.hasOption(output))
+        if(cmd.hasOption(output)) {
             folder = cmd.getOptionValue(output);
+            Path path = Paths.get(folder);
+            if(!Files.exists(path))
+                Files.createDirectory(path);
+        }
 
         if(!cmd.hasOption(versions))
             return;
@@ -74,8 +81,8 @@ public class Main {
         String temp = cmd.getParsedOptionValue(versions);
         versions_array = temp.split(",");
 
-        SystemSetup.downloadBuildTools("");
-        SystemSetup.installPortableGit("");
+        SystemSetup.downloadBuildTools(folder);
+        SystemSetup.installPortableGit(folder);
 
         BuildThreadPool executor = new BuildThreadPool(versions_array, thread_count, folder);
 //        while (true);

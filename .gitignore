@@ -5,6 +5,7 @@ target/
 .kotlin
 
 ### IntelliJ IDEA ###
+.idea/
 .idea/modules.xml
 .idea/jarRepositories.xml
 .idea/compiler.xml
@@ -43,3 +44,4 @@ PortableGit
 PortableGit.exe
 BuildTools.jar
 **/dependency-reduced-pom.xml
+buildtools_dir
