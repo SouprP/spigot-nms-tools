@@ -25,19 +25,6 @@ public class MinecraftVersion implements Comparable<MinecraftVersion>{
 
     @Override
     public int compareTo(MinecraftVersion other) {
-//        int[] temp1 = Arrays.stream(this.version.split("\\.")).mapToInt(Integer::parseInt).toArray();
-//        int[] temp2 = Arrays.stream(other.version.split("\\.")).mapToInt(Integer::parseInt).toArray();
-//
-//        if(temp1[0] != temp2[0])
-//            return Integer.compare(temp1[0], temp2[0]);
-//
-//        if(temp1[1] != temp2[1])
-//            return Integer.compare(temp1[1], temp2[1]);
-//
-//        if(temp1.length != temp2.length)
-//            return Integer.compare(temp1.length, temp2.length);
-//
-//        return Integer.compare(temp1[2], temp2[2]);
         int result = Integer.compare(other.rev, this.rev);
         if(result != 0)
             return result;
@@ -51,6 +38,18 @@ public class MinecraftVersion implements Comparable<MinecraftVersion>{
 
     public String getVersion() {
         return version;
+    }
+
+    public Integer getRev() {
+        return rev;
+    }
+
+    public Integer getMajor() {
+        return major;
+    }
+
+    public Integer getMinor() {
+        return minor;
     }
 
     public String getNmsVersion() {

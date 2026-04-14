@@ -1,6 +1,7 @@
 package me.souprpk.utils;
 
 import com.google.gson.Gson;
+import me.souprpk.obj.CacheJson;
 import me.souprpk.obj.MinecraftVersion;
 import me.souprpk.obj.SpigotJson;
 import org.jsoup.Jsoup;
@@ -13,16 +14,21 @@ import java.io.InputStreamReader;
 import java.net.URI;
 import java.net.URL;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicInteger;
 
 public class SpigotVersionCollector {
     private static final String SPIGOT_VERSIONS_URL = "https://hub.spigotmc.org/versions/";
     private static final String CRAFTBUKKIT_REPO_URL = "https://hub.spigotmc.org/stash/projects/SPIGOT/repos/craftbukkit/raw/pom.xml?at=";
 
-    private final List<MinecraftVersion> versions = new ArrayList<>();
-    private final Map<String, MinecraftVersion> nmsVersions = new TreeMap<>();
+    private List<MinecraftVersion> minecraftVersions = new ArrayList<>();
 
-    public SpigotVersionCollector() {
+    // needs to be a Map, because of putIfAbsent
+    private final Map<String, MinecraftVersion> nmsVersions = new LinkedHashMap<>();
+
+    public SpigotVersionCollector(CacheJson cacheJson) {
+        // get cached versions if possible
+        if(cacheJson != null)
+            minecraftVersions = cacheJson.getCachedVersions();
+
         Document document = null;
         try {
             document = Jsoup.connect(SPIGOT_VERSIONS_URL).get();
@@ -31,26 +37,39 @@ public class SpigotVersionCollector {
         }
         // "[1-9]+[.]{1}[0-9]+[.]?[0-9]?[.]{1}json"
         Elements holder = document.getElementsMatchingOwnText("[1-9]+[.]{1}[0-9]+[.]?[0-9]?[.]{1}json");
-//        holder.stream().limit(10);
 
+        // filter out cached versions
+        List<String> filter = new ArrayList<>();
+        minecraftVersions.forEach(v -> filter.add(v.getVersion()));
+
+        // filtering, the "holder" variable has strings with ".json" at the end,
+        // we get rid of that using substring
+        holder.removeIf(v -> filter.contains(v.text().substring(0, v.text().length() - 5)));
+
+        // if there are still versions that are not cached
+        // find info about them
         holder.forEach(version ->{
             try {
                 final URL url = URI.create(SPIGOT_VERSIONS_URL + version.text()).toURL();
                 final BufferedReader buffer = new BufferedReader(new InputStreamReader(url.openStream()));
 
+                // json response from spigot.hub API
                 Gson gson = new Gson();
                 SpigotJson json = gson.fromJson(buffer, SpigotJson.class);
                 String nms = resolveNMS(json.getCraftBukkitCommit());
 
+                // same thing as earlier, remove ".json", and add to versions list
                 String temp = version.text().substring(0, version.text().length() - 5);
-                versions.add(new MinecraftVersion(temp, nms, json.getSupportedJavaVersions()));
+                minecraftVersions.add(new MinecraftVersion(temp, nms, json.getSupportedJavaVersions()));
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }
         });
 
-        versions.sort(null);
-        versions.forEach(k -> {
+        // sort the minecraft versions
+        // nmsVersions is also sorted because of LinkedHashMap (insert order stays)
+        minecraftVersions.sort(null);
+        minecraftVersions.forEach(k -> {
             nmsVersions.putIfAbsent(k.getNmsVersion(), k);
         });
     }
@@ -62,7 +81,17 @@ public class SpigotVersionCollector {
         String line;
         String nmsVersion = null;
         while((line = buffer.readLine()) != null){
-            if(line.contains("minecraft_version")){
+            // "version" for 26.x and up
+            // 26.1, 26.1.1 and 26.1.2 all have the same version,
+            // they were all added in the same CraftBukkit commit,
+            // check future versions, this code might need fixing in the future
+            if(line.contains("<version>") && line.matches(".*\\b[^1.][2-9.]{2}[1-9.]+\\b.*")){
+                nmsVersion = line.split("[><]")[2];
+                break;
+            }
+
+            // "minecraft_version" for 1.21.x and down
+            if(line.contains("<minecraft_version>")){
                 nmsVersion = line.split("[><]")[2];
                 break;
             }
@@ -72,5 +101,9 @@ public class SpigotVersionCollector {
 
     public Map<String, MinecraftVersion> getNmsVersions(){
         return nmsVersions;
+    }
+
+    public List<MinecraftVersion> getMinecraftVersions() {
+        return minecraftVersions;
     }
 }

@@ -1,7 +1,11 @@
 package me.souprpk;
 
 import me.souprpk.build.BuildThreadPool;
+import me.souprpk.build.VersionParseType;
+import me.souprpk.obj.CacheJson;
+import me.souprpk.obj.MinecraftVersion;
 import me.souprpk.utils.JavaVersionCollector;
+import me.souprpk.utils.OsUtils;
 import me.souprpk.utils.SpigotVersionCollector;
 import me.souprpk.utils.SystemSetup;
 import org.apache.commons.cli.*;
@@ -11,41 +15,38 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.DayOfWeek;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
 
 public class Main {
     private static final String CLI = "java -jar buildtools-cli.jar";
     private static final String HEADER = "";
     private static final String FOOTER = "";
 
+    private List<MinecraftVersion> minecraftVersions;
+    private Map<String, MinecraftVersion> nmsVersions;
+    private Map<Integer, String> javaVersions;
 
     public static void main(String[] args) throws ParseException, IOException, InterruptedException {
-//        FileUtils.downloadLatestBuildTools("");
-//        System.out.println(System.getProperty("os.name"));
-//        System.out.println(OsUtils.isWindows());
-//        SystemSetup.downloadLatestBuildTools("");
-//        SystemSetup.downloadLatestPortableGit("");
-        JavaVersionCollector jvm = new JavaVersionCollector();
-//        SpigotVersionCollector spigotVersions = new SpigotVersionCollector();
-
-
-//        jvm.getVersions().forEach((k,v) -> {
-//            System.out.println(k + "    " + v);
-//        });
-//
-//        spigotVersions.getNmsVersions().forEach((k,v) -> {
-//            System.out.println(k + "    " + Arrays.toString(v.getJavaVersions()) + "  " + jvm.hasRequiredJava(v.getJavaVersions()));
-//        });
-
-//        Option threads = new Option("threads", "prints this message");
         Option help = new Option("h", "help", false, "prints this help message");
-        Option versions = new Option("v", "versions", true, "which versions to compile, ex. 1.18,1.19");
+        Option scan = new Option("l", "list", true
+                , "Scans and lists available spigot versions (omits versions which are compatible with newer nms releases");
+        scan.setOptionalArg(true);
+
+        Option versions = new Option("v", "versions", true, "which versions to compile, ex. 1.18,1.19.2");
+        Option subVersions = new Option("av", true, "compiles all subversions of the specified major versions");
+        Option newestVersions = new Option("nv", false, "Builds newest available NMS of every major version");
         Option threads = new Option("t", "threads", true, "how many threads to use, default: -1 (all available)");
         Option output = new Option("o", "output", true, "build output folder");
 
         Options options = new Options();
         options.addOption(help);
+        options.addOption(scan);
         options.addOption(versions);
+        options.addOption(subVersions);
+        options.addOption(newestVersions);
         options.addOption(threads);
         options.addOption(output);
 
@@ -65,6 +66,34 @@ public class Main {
             return;
         }
 
+        if(cmd.hasOption(scan)){
+            // get cache and then scan
+            CacheJson cache = new CacheJson().fromJson();
+            SpigotVersionCollector spigotCollector = new SpigotVersionCollector(cache);
+
+            // optional args, may be null
+            String temp = cmd.getParsedOptionValue(scan);
+            String[] scanArgs;
+            if(temp != null)
+                scanArgs = temp.split(",");
+            else {
+                scanArgs = new String[]{};
+            }
+
+            // list all versions
+            spigotCollector.getNmsVersions().forEach((nms, version) -> {
+                    if(scanArgs.length > 0 && Arrays.stream(scanArgs).noneMatch(arg -> version.getVersion().startsWith(arg)))
+                        return;
+
+                    System.out.println(OsUtils.formatStringLength(version.getVersion(), 10) + "->  " + version.getNmsVersion());
+            });
+
+            // update cache
+            cache = new CacheJson(null, spigotCollector.getMinecraftVersions());
+            cache.toJson();
+            return;
+        }
+
         if(cmd.hasOption(threads))
             thread_count = cmd.getParsedOptionValue(threads);
 
@@ -75,16 +104,30 @@ public class Main {
                 Files.createDirectory(path);
         }
 
-        if(!cmd.hasOption(versions))
+        if(!cmd.hasOption(versions) && !cmd.hasOption(subVersions) && !cmd.hasOption(newestVersions))
             return;
 
-        String temp = cmd.getParsedOptionValue(versions);
+        if(cmd.hasOption(versions) && cmd.hasOption(subVersions) && cmd.hasOption(newestVersions))
+            throw new RuntimeException("Choose only one option: -v, -av or -nv ");
+
+        String temp = "";
+        VersionParseType parserType = VersionParseType.DEFAULT;
+        if(cmd.hasOption(versions)){
+            temp = cmd.getParsedOptionValue(versions);
+        }else if(cmd.hasOption(subVersions)){
+            temp = cmd.getOptionValue(subVersions);
+            parserType = VersionParseType.SUBVERSIONS;
+        }else{
+            parserType = VersionParseType.NEWEST;
+        }
+
+        // both -v and -av need to get split
         versions_array = temp.split(",");
 
         SystemSetup.downloadBuildTools(folder);
         SystemSetup.installPortableGit(folder);
 
-        BuildThreadPool executor = new BuildThreadPool(versions_array, thread_count, folder);
-//        while (true);
+        BuildThreadPool executor = new BuildThreadPool(versions_array, parserType, thread_count, folder);
     }
+
 }

@@ -11,4 +11,11 @@ public class OsUtils {
         return OS_NAME.contains("linux");
     }
 
+    public static String formatStringLength(String s, int length) {
+        while (s.length() < length) {
+            s += " ";
+        }
+        return s.substring(0, length);
+    }
+
 }

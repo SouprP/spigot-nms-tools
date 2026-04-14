@@ -45,3 +45,4 @@ PortableGit.exe
 BuildTools.jar
 **/dependency-reduced-pom.xml
 buildtools_dir
+workdir
