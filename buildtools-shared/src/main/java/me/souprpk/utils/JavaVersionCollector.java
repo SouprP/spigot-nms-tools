@@ -89,4 +89,14 @@ public class JavaVersionCollector {
         return result.get();
     }
 
+    public String getRequiredJavaPath(int[] java){
+
+        for(int i : java){
+            if(javaVersions.containsKey(i))
+                return javaVersions.get(i);
+        }
+
+        throw new RuntimeException("Path for java version not found.");
+    }
+
 }

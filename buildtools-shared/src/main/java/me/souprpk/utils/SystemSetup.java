@@ -6,15 +6,22 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 public class SystemSetup {
     private static final String MAVEN_URL = "https://archive.apache.org/dist/maven/maven-3/3.9.6/binaries/apache-maven-3.9.6-bin.zip";
     private static final String PORTABLE_GIT_URL = "https://github.com/git-for-windows/git/releases/download/v2.53.0.windows.2/PortableGit-2.53.0.2-64-bit.7z.exe";
     private static final String BUILDTOOLS_URL = "https://hub.spigotmc.org/jenkins/job/BuildTools/lastBuild/artifact/target/BuildTools.jar";
-    private static final String PORTABLE_FILENAME = "PortableGit.exe";
-    private static final String PORTABLE_FOLDER = "PortableGit";
-    private static final String BUILDTOOLS_FILENAME = "BuildTools.jar";
+
+    public static final String MAVEN_FOLDER = "apache-maven-3.9.6";
+    public static final String PORTABLE_FOLDER = "PortableGit";
+
+    public static final String MAVEN_FILENAME = "apache-maven-3.9.6.zip";
+    public static final String PORTABLE_FILENAME = "PortableGit.exe";
+    public static final String BUILDTOOLS_FILENAME = "BuildTools.jar";
 
     public static boolean checkBuildToolsExist(String folder){
         return new File(Path.of(folder, BUILDTOOLS_FILENAME).toUri()).exists();
@@ -54,15 +61,18 @@ public class SystemSetup {
         downloadFile(folder, BUILDTOOLS_FILENAME, BUILDTOOLS_URL);
     }
 
-    private static void downloadPortableGit(String folder){
+//    private static void downloadPortableGit(String folder){
+//        if(checkPortableGitInstallerExists(folder))
+//            return;
+//
+//        downloadFile(folder, PORTABLE_FILENAME, PORTABLE_GIT_URL);
+//    }
+
+    public static void installPortableGit(String folder){
         if(checkPortableGitInstallerExists(folder))
             return;
 
         downloadFile(folder, PORTABLE_FILENAME, PORTABLE_GIT_URL);
-    }
-
-    public static void installPortableGit(String folder){
-        downloadPortableGit(folder);
 
         if(checkPortableGitExists(folder))
             return;
@@ -74,10 +84,56 @@ public class SystemSetup {
         try {
             Process process = builder.start();
             process.waitFor();
+        } catch (IOException | InterruptedException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    public static void installMavenBinaries(String folder){
+        downloadFile(folder, MAVEN_FILENAME, MAVEN_URL);
+
+        try {
+            unzip(Path.of(folder, MAVEN_FILENAME), Path.of(folder));
         } catch (IOException e) {
             throw new RuntimeException(e);
-        } catch (InterruptedException e) {
-            throw new RuntimeException(e);
+        }
+    }
+
+    public static void unzip(Path zipFilePath, Path destDirectory) throws IOException {
+        // Create the destination directory if it doesn't exist
+        if (Files.notExists(destDirectory)) {
+            Files.createDirectories(destDirectory);
+        }
+
+        // Use try-with-resources to automatically close the stream
+        try (ZipInputStream zis = new ZipInputStream(Files.newInputStream(zipFilePath))) {
+            ZipEntry zipEntry = zis.getNextEntry();
+
+            while (zipEntry != null) {
+                // Resolve the new file path and normalize it to resolve any ".."
+                Path newFilePath = destDirectory.resolve(zipEntry.getName()).normalize();
+
+                // SECURITY CHECK: Guard against "Zip Slip" vulnerability
+                if (!newFilePath.startsWith(destDirectory.normalize())) {
+                    throw new IOException("Zip entry is outside of the target dir: " + zipEntry.getName());
+                }
+
+                if (zipEntry.isDirectory()) {
+                    Files.createDirectories(newFilePath);
+                } else {
+                    // Ensure the parent directory exists before writing the file
+                    Path parent = newFilePath.getParent();
+                    if (parent != null && Files.notExists(parent)) {
+                        Files.createDirectories(parent);
+                    }
+
+                    // Copy the file stream directly to disk (cleaner than byte buffers!)
+                    Files.copy(zis, newFilePath, StandardCopyOption.REPLACE_EXISTING);
+                }
+
+                zipEntry = zis.getNextEntry();
+            }
+            zis.closeEntry();
         }
     }
 

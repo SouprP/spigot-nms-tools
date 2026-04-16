@@ -39,6 +39,8 @@ public class Main {
         Option subVersions = new Option("av", true, "compiles all subversions of the specified major versions");
         Option newestVersions = new Option("nv", false, "Builds newest available NMS of every major version");
         Option threads = new Option("t", "threads", true, "how many threads to use, default: -1 (all available)");
+        threads.setType(Integer.class);
+
         Option output = new Option("o", "output", true, "build output folder");
 
         Options options = new Options();
@@ -126,6 +128,7 @@ public class Main {
 
         SystemSetup.downloadBuildTools(folder);
         SystemSetup.installPortableGit(folder);
+        SystemSetup.installMavenBinaries(folder);
 
         BuildThreadPool executor = new BuildThreadPool(versions_array, parserType, thread_count, folder);
     }
