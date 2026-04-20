@@ -1,4 +1,4 @@
-package me.souprpk.utils;
+package com.souprpk.utils;
 
 public class OsUtils {
     private static final String OS_NAME = System.getProperty("os.name").toLowerCase();

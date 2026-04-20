@@ -1,8 +1,7 @@
-package me.souprpk.obj;
+package com.souprpk.obj;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.stream.JsonReader;
 
 import java.io.*;
 import java.util.ArrayList;

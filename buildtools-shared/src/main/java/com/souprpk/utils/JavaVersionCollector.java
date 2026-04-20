@@ -1,4 +1,4 @@
-package me.souprpk.utils;
+package com.souprpk.utils;
 
 import java.io.BufferedReader;
 import java.io.IOException;

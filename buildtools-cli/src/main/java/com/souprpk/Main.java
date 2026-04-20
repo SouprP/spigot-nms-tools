@@ -1,13 +1,12 @@
-package me.souprpk;
+package com.souprpk;
 
-import me.souprpk.build.BuildThreadPool;
-import me.souprpk.build.VersionParseType;
-import me.souprpk.obj.CacheJson;
-import me.souprpk.obj.MinecraftVersion;
-import me.souprpk.utils.JavaVersionCollector;
-import me.souprpk.utils.OsUtils;
-import me.souprpk.utils.SpigotVersionCollector;
-import me.souprpk.utils.SystemSetup;
+import com.souprpk.build.BuildThreadPool;
+import com.souprpk.enums.VersionParseType;
+import com.souprpk.obj.CacheJson;
+import com.souprpk.obj.MinecraftVersion;
+import com.souprpk.utils.OsUtils;
+import com.souprpk.utils.SpigotVersionCollector;
+import com.souprpk.utils.SystemSetup;
 import org.apache.commons.cli.*;
 import org.apache.commons.cli.help.HelpFormatter;
 
@@ -15,7 +14,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.time.DayOfWeek;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;

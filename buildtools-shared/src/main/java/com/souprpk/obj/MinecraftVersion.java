@@ -1,4 +1,4 @@
-package me.souprpk.obj;
+package com.souprpk.obj;
 
 import java.util.Arrays;
 
@@ -25,15 +25,15 @@ public class MinecraftVersion implements Comparable<MinecraftVersion>{
 
     @Override
     public int compareTo(MinecraftVersion other) {
-        int result = Integer.compare(other.rev, this.rev);
+        int result = Integer.compare(this.rev, other.rev);
         if(result != 0)
             return result;
 
-        result = Integer.compare(other.major, this.major);
+        result = Integer.compare(this.major, other.major);
         if(result != 0)
             return result;
 
-        return Integer.compare(other.minor, this.minor);
+        return Integer.compare(this.minor, other.minor);
     }
 
     public String getVersion() {

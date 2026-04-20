@@ -1,4 +1,4 @@
-package me.souprpk.build;
+package com.souprpk.enums;
 
 public enum VersionParseType{
     DEFAULT,

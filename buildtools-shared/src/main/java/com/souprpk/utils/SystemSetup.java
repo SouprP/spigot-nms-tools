@@ -1,4 +1,4 @@
-package me.souprpk.utils;
+package com.souprpk.utils;
 
 import java.io.*;
 import java.net.URI;

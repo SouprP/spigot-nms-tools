@@ -1,26 +1,23 @@
-package me.souprpk.build;
+package com.souprpk.build;
 
-import me.souprpk.obj.CacheJson;
-import me.souprpk.obj.MinecraftVersion;
-import me.souprpk.utils.JavaVersionCollector;
-import me.souprpk.utils.SpigotVersionCollector;
-import me.souprpk.utils.SystemSetup;
+import com.souprpk.enums.VersionParseType;
+import com.souprpk.obj.CacheJson;
+import com.souprpk.obj.MinecraftVersion;
+import com.souprpk.utils.JavaVersionCollector;
+import com.souprpk.utils.SpigotVersionCollector;
+import com.souprpk.utils.SystemSetup;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BinaryOperator;
 import java.util.stream.Collectors;
 
 public class BuildThreadPool {
     private static final int SYSTEM_THREAD_COUNT = Runtime.getRuntime().availableProcessors();
-    private static final String CMD_FLAGS = "--compile-if-changed --remapped";
     private static final String CMD_COMPILE_CHANGED = "--compile-if-changed";
     private static final String CMD_MOJANG_REMAPPED = "--remapped";
     private static final String BUILDTOOLS_JAR = "../BuildTools.jar";
@@ -84,8 +81,14 @@ public class BuildThreadPool {
                 String newPath = mavenBin + File.pathSeparator + gitBin + File.pathSeparator + currentPath;
                 builder.environment().put(pathKey, newPath);
 
-//                System.out.println(newPath);
-//                builder.command("bash", "-c", "pwd");
+
+                MinecraftVersion v16 = new MinecraftVersion("1.17", null, null);
+                MinecraftVersion v21 = new MinecraftVersion("1.21.11", null, null);
+
+                boolean compileMappings = false;
+                if(build.compareTo(v16) >= 0 && build.compareTo(v21) <= 0)
+                    compileMappings = true;
+
                 builder.command(
                         jvm.getRequiredJavaPath(build.getJavaVersions()),
 //                        "-Xms256m",
@@ -95,15 +98,9 @@ public class BuildThreadPool {
                         "--rev",
                         build.getVersion(),
                         CMD_COMPILE_CHANGED,
-                        CMD_MOJANG_REMAPPED
+                        compileMappings ? CMD_MOJANG_REMAPPED : ""
+//                        CMD_MOJANG_REMAPPED
                 );
-
-//                builder.directory(Paths.get(outputFolder, "PortableGit", "bin").toFile());
-//                builder.command("bash.exe", "-c", "cd ../.. && ls"
-//                        + "&& mkdir -p " + majorVersion
-//                        + "&& cd " + majorVersion
-//                        + "&& java -jar ../" + BUILDTOOLS_JAR + " --rev " + majorVersion
-//                );
 
                 // no need for making the console non-readable
                 // if it errors, there is nothing we can do....

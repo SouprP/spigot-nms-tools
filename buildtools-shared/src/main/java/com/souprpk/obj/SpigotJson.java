@@ -1,4 +1,4 @@
-package me.souprpk.obj;
+package com.souprpk.obj;
 
 import java.util.HashMap;
 import java.util.Map;

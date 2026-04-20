@@ -1,9 +1,9 @@
-package me.souprpk.utils;
+package com.souprpk.utils;
 
 import com.google.gson.Gson;
-import me.souprpk.obj.CacheJson;
-import me.souprpk.obj.MinecraftVersion;
-import me.souprpk.obj.SpigotJson;
+import com.souprpk.obj.CacheJson;
+import com.souprpk.obj.MinecraftVersion;
+import com.souprpk.obj.SpigotJson;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.select.Elements;
