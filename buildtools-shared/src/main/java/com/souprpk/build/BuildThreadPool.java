@@ -4,6 +4,7 @@ import com.souprpk.enums.VersionParseType;
 import com.souprpk.obj.CacheJson;
 import com.souprpk.obj.MinecraftVersion;
 import com.souprpk.utils.JavaVersionCollector;
+import com.souprpk.utils.OsUtils;
 import com.souprpk.utils.SpigotVersionCollector;
 import com.souprpk.utils.SystemSetup;
 
@@ -13,6 +14,8 @@ import java.nio.file.Paths;
 import java.util.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BinaryOperator;
 import java.util.stream.Collectors;
 
@@ -22,35 +25,31 @@ public class BuildThreadPool {
     private static final String CMD_MOJANG_REMAPPED = "--remapped";
     private static final String BUILDTOOLS_JAR = "../BuildTools.jar";
 
-    private final List<MinecraftVersion> buildVersions = new ArrayList<>();
-    private List<MinecraftVersion> minecraftVersions;
-    private Map<String, MinecraftVersion> nmsVersions;
-//    private Map<Integer, String> javaVersions;
-
-    private JavaVersionCollector jvm;
+    private final List<MinecraftVersion> completedVersions = Collections.synchronizedList(new ArrayList<>());
     private final ExecutorService service;
-//    private final List<String> buildVersions = new ArrayList<>();
 
-    public BuildThreadPool(String[] versions, VersionParseType parseType, int threadCount, String outputFolder) {
+    public BuildThreadPool(BuildInfo buildInfo, int threadCount, String outputFolder) {
         if(threadCount == -1)
             threadCount = SYSTEM_THREAD_COUNT;
 
         // setup thread pool and build info
         service = Executors.newFixedThreadPool(threadCount);
-        setupBuildInfo();
 
-        // get versions to be built
-        getBuildVersions(versions, parseType);
-        checkJavaVersionsRequirements();
-
-//        buildVersions.forEach(
-//                System.out::println
+//        buildInfo.getBuildVersions().forEach(v ->
+//                System.out.println(v.getVersion())
 //        );
-
+//
+//        System.out.println("DENIED VERSION!!!!!!!!!!!!!!!\n");
+//        buildInfo.getDeniedVersions().forEach(v ->
+//                System.out.println(v.getVersion())
+//        );
+//
 //        if(true)
 //            return;
+
         // add tasks
-        buildVersions.forEach(build -> {
+        AtomicInteger completed = new AtomicInteger(0);
+        buildInfo.getBuildVersions().forEach(build -> {
             service.submit(() -> {
                 ProcessBuilder builder = new ProcessBuilder();
 
@@ -62,8 +61,10 @@ public class BuildThreadPool {
                 Map<String, String> env = builder.environment();
                 builder.directory(folder);
 
+                // get the windows PATH environment for ProcessBuilder
                 String pathKey = env.containsKey("Path") ? "Path" : "PATH";
                 String currentPath = env.getOrDefault(pathKey, "");
+
 
                 String mavenBin = Paths.get(outputFolder).toAbsolutePath()
                         + File.separator + SystemSetup.MAVEN_FOLDER
@@ -73,115 +74,72 @@ public class BuildThreadPool {
                         + File.separator + SystemSetup.PORTABLE_FOLDER
                         + File.separator + "bin";
 
+                // without this maven won't get noticed during the compilation process
                 String mavenHome = Paths.get(outputFolder,SystemSetup.MAVEN_FOLDER).toAbsolutePath().toString();
                 builder.environment().put("MAVEN_HOME", mavenHome);
                 builder.environment().put("M2_HOME", mavenHome);
 
-
+                // update the PATH variable for ProcessBuilder
                 String newPath = mavenBin + File.pathSeparator + gitBin + File.pathSeparator + currentPath;
                 builder.environment().put(pathKey, newPath);
 
-
-                MinecraftVersion v16 = new MinecraftVersion("1.17", null, null);
+                // there are is no mojang mappings compilation for versions below 1.17
+                // version higher than 1.21 (ex. 26.1), are not obfuscated anymore
+                MinecraftVersion v17 = new MinecraftVersion("1.17", null, null);
                 MinecraftVersion v21 = new MinecraftVersion("1.21.11", null, null);
 
                 boolean compileMappings = false;
-                if(build.compareTo(v16) >= 0 && build.compareTo(v21) <= 0)
+                if(build.compareTo(v17) >= 0 && build.compareTo(v21) <= 0)
                     compileMappings = true;
 
+//                builder.command(
+//                        buildInfo.getJvm().getRequiredJavaPath(build.getJavaVersions()),
+//                        // "-Xms256m",
+//                        // "-Xmx512m",
+//                        "-jar",
+//                        BUILDTOOLS_JAR,
+//                        "--rev",
+//                        build.getVersion(),
+//                        CMD_COMPILE_CHANGED,
+//                        compileMappings ? CMD_MOJANG_REMAPPED : ""
+//                );
+
                 builder.command(
-                        jvm.getRequiredJavaPath(build.getJavaVersions()),
-//                        "-Xms256m",
-//                        "-Xmx512m",
-                        "-jar",
-                        BUILDTOOLS_JAR,
-                        "--rev",
-                        build.getVersion(),
-                        CMD_COMPILE_CHANGED,
-                        compileMappings ? CMD_MOJANG_REMAPPED : ""
-//                        CMD_MOJANG_REMAPPED
+                  "cmd.exe",
+                  "/c",
+                  "echo",
+                  build.getVersion()
                 );
 
                 // no need for making the console non-readable
                 // if it errors, there is nothing we can do....
-                 builder.inheritIO();
+//                 builder.inheritIO();
                 try {
                     Process process = builder.start();
                     process.waitFor();
+
+                    completed.incrementAndGet();
+                    completedVersions.add(build);
+//                    System.out.println(
+//                            OsUtils.formatStringLength(completed.get() + " / " + buildInfo.getBuildVersions().size(), 8)
+//                            + "-> compiled: "
+//                            + OsUtils.formatStringLength(build.getVersion(), 10)
+//                            + "(" + build.getNmsVersion() + ")"
+//                    );
                 } catch (IOException | InterruptedException e) {
                     throw new RuntimeException(e);
                 }
             });
         });
 
+        System.out.println("Main thread");
         service.shutdown();
-    }
-
-    void setupBuildInfo(){
-        CacheJson cache = new CacheJson().fromJson();
-        SpigotVersionCollector spigotCollector = new SpigotVersionCollector(cache);
-
-        jvm = new JavaVersionCollector();
-        minecraftVersions = spigotCollector.getMinecraftVersions();
-        nmsVersions = spigotCollector.getNmsVersions();
-
-        new CacheJson(jvm.getJavaVersions(), minecraftVersions).toJson();
-    }
-
-    void getBuildVersions(String[] versions, VersionParseType parseType){
-        if(parseType == VersionParseType.DEFAULT){
-//            buildVersions.addAll(Arrays.stream(versions).toList());
-            List<String> tempList = Arrays.stream(versions).toList();
-
-            buildVersions.addAll(minecraftVersions
-                    .stream()
-                    .filter(mv -> tempList.contains(mv.getVersion()))
-                    .toList());
-            return;
+        while(!service.isTerminated()){
+//            System.out.println("oui!");
+//            System.out.print("\033[H\033[2J");
+//            System.out.flush();
         }
-
-        // get all sub-major versions
-        if(parseType == VersionParseType.SUBVERSIONS) {
-//            buildVersions.addAll(nmsVersions.values());
-            for (String version : versions) {
-                nmsVersions.values()
-                        .forEach(mv -> {
-                            if (mv.getVersion().contains(version))
-                                buildVersions.add(mv);
-                        });
-            }
-            return;
-        }
-
-        // get newest versions
-        Collection<MinecraftVersion> newestList = minecraftVersions
-                .stream()
-                .collect(Collectors.toMap(
-                        MinecraftVersion::getMajor,
-                        mv -> mv,
-
-                        BinaryOperator.maxBy(Comparator.comparingInt(MinecraftVersion::getMinor))
-                )).values();
-
-        buildVersions.addAll(newestList);
-//        buildVersions.addAll(newestList
-//                .stream()
-//                .map(MinecraftVersion::getVersion)
-//                .toList());
-    }
-
-    void checkJavaVersionsRequirements(){
-        buildVersions.forEach(build -> {
-            if(!jvm.hasRequiredJava(build.getJavaVersions())){
-                throw new RuntimeException("You dont have required java versions.");
-//                throw new RuntimeException("You dont have required java version for: "
-//                        + build + ", required java: "
-//                        + Arrays.toString(Arrays
-//                                        .stream()
-//                                        .mapToObj(jvm::classFormatToVersion)
-//                                        .toArray(String[]::new)));
-            }
-        });
+        // service.awaitTermination(1, TimeUnit.HOURS);
     }
 
 }

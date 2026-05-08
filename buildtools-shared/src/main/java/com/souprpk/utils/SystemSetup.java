@@ -100,20 +100,19 @@ public class SystemSetup {
     }
 
     public static void unzip(Path zipFilePath, Path destDirectory) throws IOException {
-        // Create the destination directory if it doesn't exist
+        // create the destination directory if it doesn't exist
         if (Files.notExists(destDirectory)) {
             Files.createDirectories(destDirectory);
         }
 
-        // Use try-with-resources to automatically close the stream
         try (ZipInputStream zis = new ZipInputStream(Files.newInputStream(zipFilePath))) {
             ZipEntry zipEntry = zis.getNextEntry();
 
             while (zipEntry != null) {
-                // Resolve the new file path and normalize it to resolve any ".."
+                // resolve the new file path and normalize it to resolve any ".."
                 Path newFilePath = destDirectory.resolve(zipEntry.getName()).normalize();
 
-                // SECURITY CHECK: Guard against "Zip Slip" vulnerability
+                // guard against "Zip Slip" vulnerability
                 if (!newFilePath.startsWith(destDirectory.normalize())) {
                     throw new IOException("Zip entry is outside of the target dir: " + zipEntry.getName());
                 }
@@ -121,13 +120,13 @@ public class SystemSetup {
                 if (zipEntry.isDirectory()) {
                     Files.createDirectories(newFilePath);
                 } else {
-                    // Ensure the parent directory exists before writing the file
+                    // ensure the parent directory exists
                     Path parent = newFilePath.getParent();
                     if (parent != null && Files.notExists(parent)) {
                         Files.createDirectories(parent);
                     }
 
-                    // Copy the file stream directly to disk (cleaner than byte buffers!)
+                    // copy the file stream directly to disk
                     Files.copy(zis, newFilePath, StandardCopyOption.REPLACE_EXISTING);
                 }
 

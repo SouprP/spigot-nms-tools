@@ -38,13 +38,13 @@ public class SpigotVersionCollector {
         // "[1-9]+[.]{1}[0-9]+[.]?[0-9]?[.]{1}json"
         Elements holder = document.getElementsMatchingOwnText("[1-9]+[.]{1}[0-9]+[.]?[0-9]?[.]{1}json");
 
-        // filter out cached versions
-        List<String> filter = new ArrayList<>();
-        minecraftVersions.forEach(v -> filter.add(v.getVersion()));
+        // get versions for filtering from cache
+        List<String> filtered = new ArrayList<>();
+        minecraftVersions.forEach(v -> filtered.add(v.getVersion()));
 
         // filtering, the "holder" variable has strings with ".json" at the end,
         // we get rid of that using substring
-        holder.removeIf(v -> filter.contains(v.text().substring(0, v.text().length() - 5)));
+        holder.removeIf(v -> filtered.contains(v.text().substring(0, v.text().length() - 5)));
 
         // if there are still versions that are not cached
         // find info about them
@@ -68,7 +68,8 @@ public class SpigotVersionCollector {
 
         // sort the minecraft versions
         // nmsVersions is also sorted because of LinkedHashMap (insert order stays)
-        minecraftVersions.sort(null);
+//        minecraftVersions.sort(null);
+        minecraftVersions.sort(Collections.reverseOrder());
         minecraftVersions.forEach(k -> {
             nmsVersions.putIfAbsent(k.getNmsVersion(), k);
         });
