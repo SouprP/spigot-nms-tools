@@ -35,18 +35,6 @@ public class BuildThreadPool {
         // setup thread pool and build info
         service = Executors.newFixedThreadPool(threadCount);
 
-//        buildInfo.getBuildVersions().forEach(v ->
-//                System.out.println(v.getVersion())
-//        );
-//
-//        System.out.println("DENIED VERSION!!!!!!!!!!!!!!!\n");
-//        buildInfo.getDeniedVersions().forEach(v ->
-//                System.out.println(v.getVersion())
-//        );
-//
-//        if(true)
-//            return;
-
         // add tasks
         AtomicInteger completed = new AtomicInteger(0);
         buildInfo.getBuildVersions().forEach(build -> {
@@ -92,17 +80,17 @@ public class BuildThreadPool {
                 if(build.compareTo(v17) >= 0 && build.compareTo(v21) <= 0)
                     compileMappings = true;
 
-//                builder.command(
-//                        buildInfo.getJvm().getRequiredJavaPath(build.getJavaVersions()),
-//                        // "-Xms256m",
-//                        // "-Xmx512m",
-//                        "-jar",
-//                        BUILDTOOLS_JAR,
-//                        "--rev",
-//                        build.getVersion(),
-//                        CMD_COMPILE_CHANGED,
-//                        compileMappings ? CMD_MOJANG_REMAPPED : ""
-//                );
+               // builder.command(
+               //         buildInfo.getJvm().getRequiredJavaPath(build.getJavaVersions()),
+               //         // "-Xms256m",
+               //         // "-Xmx512m",
+               //         "-jar",
+               //         BUILDTOOLS_JAR,
+               //         "--rev",
+               //         build.getVersion(),
+               //         CMD_COMPILE_CHANGED,
+               //         compileMappings ? CMD_MOJANG_REMAPPED : ""
+               // );
 
                 builder.command(
                   "cmd.exe",

@@ -19,9 +19,9 @@ public class JavaVersionCollector {
     public JavaVersionCollector(){
         // getting the jvms is fast enough to just not care about cache
         // so get it via windows commands
-        String[] command = {"cmd.exe", "/c", "where", "java"};
+        String[] command = {OsUtils.getCmd(), OsUtils.getExecuteArg(), "where", "java"};
         if(OsUtils.isLinux())
-            command = new String[]{"/bin/bash", "-c", "which", "-a", "java"};
+            command = new String[]{OsUtils.getCmd(), OsUtils.getExecuteArg(), "which", "-a", "java"};
 
         Process process;
         BufferedReader reader;

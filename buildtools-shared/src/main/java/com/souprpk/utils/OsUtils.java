@@ -18,4 +18,19 @@ public class OsUtils {
         return s.substring(0, length);
     }
 
+    public static String getCmd(){
+        if(isWindows())
+            return System.getenv("ComSpec");
+
+        // linux and mac default
+        return "/bin/sh";
+    }
+
+    public static String getExecuteArg(){
+        if(isWindows())
+            return "/c";
+
+        return "-c";
+    }
+
 }

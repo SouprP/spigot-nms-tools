@@ -68,7 +68,6 @@ public class SpigotVersionCollector {
 
         // sort the minecraft versions
         // nmsVersions is also sorted because of LinkedHashMap (insert order stays)
-//        minecraftVersions.sort(null);
         minecraftVersions.sort(Collections.reverseOrder());
         minecraftVersions.forEach(k -> {
             nmsVersions.putIfAbsent(k.getNmsVersion(), k);

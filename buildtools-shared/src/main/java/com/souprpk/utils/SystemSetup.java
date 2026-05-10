@@ -49,8 +49,8 @@ public class SystemSetup {
 
     private static boolean checkPortableGitInstallerExists(String folder){
         // no .exe installer
-//        if(!Files.exists(Paths.get(folder, PORTABLE_FILENAME)))
-//            return false;
+       // if(!Files.exists(Paths.get(folder, PORTABLE_FILENAME)))
+       //     return false;
         return Files.exists(Path.of(folder, PORTABLE_FILENAME));
     }
 
@@ -61,12 +61,12 @@ public class SystemSetup {
         downloadFile(folder, BUILDTOOLS_FILENAME, BUILDTOOLS_URL);
     }
 
-//    private static void downloadPortableGit(String folder){
-//        if(checkPortableGitInstallerExists(folder))
-//            return;
-//
-//        downloadFile(folder, PORTABLE_FILENAME, PORTABLE_GIT_URL);
-//    }
+   // private static void downloadPortableGit(String folder){
+   //     if(checkPortableGitInstallerExists(folder))
+   //         return;
+   //
+   //     downloadFile(folder, PORTABLE_FILENAME, PORTABLE_GIT_URL);
+   // }
 
     public static void installPortableGit(String folder){
         if(checkPortableGitInstallerExists(folder))
@@ -79,7 +79,11 @@ public class SystemSetup {
 
         ProcessBuilder builder = new ProcessBuilder();
         builder.directory(new File(folder));
-        builder.command("cmd.exe", "/c", PORTABLE_FILENAME, "-y");
+        builder.command(
+                OsUtils.getCmd(),
+                OsUtils.getExecuteArg(),
+                PORTABLE_FILENAME,
+                "-y");
 
         try {
             Process process = builder.start();
@@ -112,6 +116,8 @@ public class SystemSetup {
                 // resolve the new file path and normalize it to resolve any ".."
                 Path newFilePath = destDirectory.resolve(zipEntry.getName()).normalize();
 
+                // this can be skipped
+                // as maven is a trusted source
                 // guard against "Zip Slip" vulnerability
                 if (!newFilePath.startsWith(destDirectory.normalize())) {
                     throw new IOException("Zip entry is outside of the target dir: " + zipEntry.getName());
