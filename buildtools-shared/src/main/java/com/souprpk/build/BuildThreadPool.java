@@ -80,40 +80,41 @@ public class BuildThreadPool {
                 if(build.compareTo(v17) >= 0 && build.compareTo(v21) <= 0)
                     compileMappings = true;
 
-               // builder.command(
-               //         buildInfo.getJvm().getRequiredJavaPath(build.getJavaVersions()),
-               //         // "-Xms256m",
-               //         // "-Xmx512m",
-               //         "-jar",
-               //         BUILDTOOLS_JAR,
-               //         "--rev",
-               //         build.getVersion(),
-               //         CMD_COMPILE_CHANGED,
-               //         compileMappings ? CMD_MOJANG_REMAPPED : ""
-               // );
+               builder.command(
+                       buildInfo.getJvm().getRequiredJavaPath(build.getJavaVersions()),
+                       // "-Xms256m",
+                       // "-Xmx512m",
+                       "-jar",
+                       BUILDTOOLS_JAR,
+                       "--rev",
+                       build.getVersion(),
+                       CMD_COMPILE_CHANGED,
+                       compileMappings ? CMD_MOJANG_REMAPPED : ""
+               );
 
-                builder.command(
-                  "cmd.exe",
-                  "/c",
-                  "echo",
-                  build.getVersion()
-                );
+                // builder.command(
+                //   // "cmd.exe",
+                //   // "/c",
+                //   "echo",
+                //   build.getVersion()
+                // );
 
                 // no need for making the console non-readable
                 // if it errors, there is nothing we can do....
-//                 builder.inheritIO();
+                // builder.inheritIO();
                 try {
                     Process process = builder.start();
+                    process.getErrorStream().transferTo(System.out);
                     process.waitFor();
 
                     completed.incrementAndGet();
                     completedVersions.add(build);
-//                    System.out.println(
-//                            OsUtils.formatStringLength(completed.get() + " / " + buildInfo.getBuildVersions().size(), 8)
-//                            + "-> compiled: "
-//                            + OsUtils.formatStringLength(build.getVersion(), 10)
-//                            + "(" + build.getNmsVersion() + ")"
-//                    );
+                   System.out.println(
+                           OsUtils.formatStringLength(completed.get() + " / " + buildInfo.getBuildVersions().size(), 8)
+                           + "-> compiled: "
+                           + OsUtils.formatStringLength(build.getVersion(), 10)
+                           + "(" + build.getNmsVersion() + ")"
+                   );
                 } catch (IOException | InterruptedException e) {
                     throw new RuntimeException(e);
                 }
@@ -123,9 +124,8 @@ public class BuildThreadPool {
         System.out.println("Main thread");
         service.shutdown();
         while(!service.isTerminated()){
-//            System.out.println("oui!");
-//            System.out.print("\033[H\033[2J");
-//            System.out.flush();
+           // System.out.print("\033[H\033[2J");
+           // System.out.flush();
         }
         // service.awaitTermination(1, TimeUnit.HOURS);
     }

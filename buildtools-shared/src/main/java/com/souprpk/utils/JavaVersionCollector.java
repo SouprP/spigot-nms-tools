@@ -7,6 +7,8 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class JavaVersionCollector {
     /**
@@ -18,10 +20,11 @@ public class JavaVersionCollector {
 
     public JavaVersionCollector(){
         // getting the jvms is fast enough to just not care about cache
-        // so get it via windows commands
+        // also the user could have installed new jvms
+        // so rescan them
         String[] command = {OsUtils.getCmd(), OsUtils.getExecuteArg(), "where", "java"};
         if(OsUtils.isLinux())
-            command = new String[]{OsUtils.getCmd(), OsUtils.getExecuteArg(), "which", "-a", "java"};
+            command = new String[]{"update-alternatives", "--list", "java"};
 
         Process process;
         BufferedReader reader;
@@ -39,30 +42,15 @@ public class JavaVersionCollector {
         }
     }
 
-    private void parsePath(String java){
-        // regex doesn't like Windows separators
-        java = java.replace("\\", "/");
-        String buffer = java;
-        String[] output = buffer.split("/");
+    private void parsePath(String path){
+        // captures the java version number regardless of operating system
+        // tested only for OpenJDK / Amazon Corretto
+        Pattern pattern = Pattern.compile("(?i)(?:java-|jdk|jre)(?:1\\.)?(\\d+)(?:\\.\\d+)*(?:_\\d+)?");
+        Matcher m = pattern.matcher(path);
 
-        // get the java version part - third place from the end
-        // example: C:\Program Files\Amazon Corretto\jdk17.0.18_9\bin\java.exe
-        buffer = output[output.length - 3];
-
-        // get rid of jdk and jre at the beginning
-        // and finally parse the version
-        buffer = buffer.substring(3);
-        String[] version = buffer.split("\\.");
-
-        // java 1.x case
-        if(Integer.parseInt(version[0]) == 1){
-//            versions.put(Integer.parseInt(version[1]), java);
-            javaVersions.put(versionToClassFormat(version[1]), java);
-            return;
+        if (m.find()) {
+            javaVersions.put(versionToClassFormat(m.group(1)), path);
         }
-
-        // any other java ex. 21.0.8_2
-        javaVersions.put(versionToClassFormat(version[0]), java);
     }
 
     public int versionToClassFormat(String version){
@@ -92,7 +80,6 @@ public class JavaVersionCollector {
     }
 
     public String getRequiredJavaPath(int[] java){
-
         for(int i : java){
             if(javaVersions.containsKey(i))
                 return javaVersions.get(i);

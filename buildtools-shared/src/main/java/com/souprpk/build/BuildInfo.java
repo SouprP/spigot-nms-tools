@@ -56,7 +56,7 @@ public class BuildInfo {
             for (String version : requestedVersions) {
                 nmsVersions.values()
                         .forEach(mv -> {
-                            if (mv.getVersion().contains(version))
+                            if (mv.getVersion().startsWith(version))
                                 buildVersions.add(mv);
                         });
             }
