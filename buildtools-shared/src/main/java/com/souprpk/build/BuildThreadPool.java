@@ -49,27 +49,31 @@ public class BuildThreadPool {
                 Map<String, String> env = builder.environment();
                 builder.directory(folder);
 
-                // get the windows PATH environment for ProcessBuilder
-                String pathKey = env.containsKey("Path") ? "Path" : "PATH";
-                String currentPath = env.getOrDefault(pathKey, "");
+                // windows only setup
+                // windows needs a git bash
+                if(OsUtils.isWindows()) {
+                    // get the windows PATH environment for ProcessBuilder
+                    String pathKey = env.containsKey("Path") ? "Path" : "PATH";
+                    String currentPath = env.getOrDefault(pathKey, "");
 
+                    String mavenBin = Paths.get(outputFolder).toAbsolutePath()
+                            + File.separator + SystemSetup.MAVEN_FOLDER
+                            + File.separator + "bin";
 
-                String mavenBin = Paths.get(outputFolder).toAbsolutePath()
-                        + File.separator + SystemSetup.MAVEN_FOLDER
-                        + File.separator + "bin";
+                    String gitBin = Paths.get(outputFolder).toAbsolutePath()
+                            + File.separator + SystemSetup.PORTABLE_FOLDER
+                            + File.separator + "bin";
 
-                String gitBin = Paths.get(outputFolder).toAbsolutePath()
-                        + File.separator + SystemSetup.PORTABLE_FOLDER
-                        + File.separator + "bin";
+                    // update the PATH variable for ProcessBuilder
+                    String newPath = mavenBin + File.pathSeparator + gitBin + File.pathSeparator + currentPath;
+                    builder.environment().put(pathKey, newPath);
+                }
 
+                // this needs to be setup for both linux and windows
                 // without this maven won't get noticed during the compilation process
                 String mavenHome = Paths.get(outputFolder,SystemSetup.MAVEN_FOLDER).toAbsolutePath().toString();
                 builder.environment().put("MAVEN_HOME", mavenHome);
                 builder.environment().put("M2_HOME", mavenHome);
-
-                // update the PATH variable for ProcessBuilder
-                String newPath = mavenBin + File.pathSeparator + gitBin + File.pathSeparator + currentPath;
-                builder.environment().put(pathKey, newPath);
 
                 // there are is no mojang mappings compilation for versions below 1.17
                 // version higher than 1.21 (ex. 26.1), are not obfuscated anymore
@@ -123,10 +127,10 @@ public class BuildThreadPool {
 
         System.out.println("Main thread");
         service.shutdown();
-        while(!service.isTerminated()){
-           // System.out.print("\033[H\033[2J");
-           // System.out.flush();
-        }
+        // while(!service.isTerminated()){
+        //    // System.out.print("\033[H\033[2J");
+        //    // System.out.flush();
+        // }
         // service.awaitTermination(1, TimeUnit.HOURS);
     }
 

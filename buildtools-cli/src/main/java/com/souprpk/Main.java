@@ -24,10 +24,6 @@ public class Main {
     private static final String HEADER = "";
     private static final String FOOTER = "";
 
-    private List<MinecraftVersion> minecraftVersions;
-    private Map<String, MinecraftVersion> nmsVersions;
-    private Map<Integer, String> javaVersions;
-
     public static void main(String[] args) throws ParseException, IOException, InterruptedException {
         Option help = new Option("h", "help", false, "prints this help message");
         Option scan = new Option("ls", "list", true

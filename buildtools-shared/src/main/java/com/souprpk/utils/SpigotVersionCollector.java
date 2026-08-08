@@ -11,6 +11,7 @@ import org.jsoup.select.Elements;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
 import java.util.*;
@@ -28,6 +29,13 @@ public class SpigotVersionCollector {
         // get cached versions if possible
         if(cacheJson != null)
             minecraftVersions = cacheJson.getCachedVersions();
+
+        try{
+            URL url = URI.create("https://www.google.com/").toURL();
+            url.openConnection().connect();
+        } catch (IOException ignored) {
+            throw new RuntimeException("No internet, cannot gather information about versions.");
+        }
 
         Document document = null;
         try {
@@ -48,7 +56,7 @@ public class SpigotVersionCollector {
 
         // if there are still versions that are not cached
         // find info about them
-        holder.forEach(version ->{
+        holder.forEach(version -> {
             try {
                 final URL url = URI.create(SPIGOT_VERSIONS_URL + version.text()).toURL();
                 final BufferedReader buffer = new BufferedReader(new InputStreamReader(url.openStream()));
@@ -70,6 +78,7 @@ public class SpigotVersionCollector {
         // nmsVersions is also sorted because of LinkedHashMap (insert order stays)
         minecraftVersions.sort(Collections.reverseOrder());
         minecraftVersions.forEach(k -> {
+            System.out.println(k.getVersion());
             nmsVersions.putIfAbsent(k.getNmsVersion(), k);
         });
     }
