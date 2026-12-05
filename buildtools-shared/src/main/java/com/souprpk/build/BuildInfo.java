@@ -4,6 +4,7 @@ import com.souprpk.enums.VersionParseType;
 import com.souprpk.obj.CacheJson;
 import com.souprpk.obj.MinecraftVersion;
 import com.souprpk.utils.JavaVersionCollector;
+import com.souprpk.utils.OsUtils;
 import com.souprpk.utils.SpigotVersionCollector;
 
 import java.util.*;
@@ -18,15 +19,15 @@ public class BuildInfo {
 
     private final JavaVersionCollector jvm;
 
-    public BuildInfo(String[] requestedVersions, VersionParseType parseType){
+    public BuildInfo(String[] requestedVersions, VersionParseType parseType) {
         // get the cache if available
         CacheJson cache = new CacheJson().fromJson();
         SpigotVersionCollector spigotCollector = new SpigotVersionCollector(cache);
 
         // get the other stuff
-        jvm = new JavaVersionCollector();
-        minecraftVersions = spigotCollector.getMinecraftVersions();
-        nmsVersions = spigotCollector.getNmsVersions();
+        this.jvm = new JavaVersionCollector();
+        this.minecraftVersions = spigotCollector.getMinecraftVersions();
+        this.nmsVersions = spigotCollector.getNmsVersions();
 
         new CacheJson(jvm.getJavaVersions(), minecraftVersions).toJson();
 
@@ -35,65 +36,83 @@ public class BuildInfo {
         checkJavaVersionRequirements();
     }
 
-    private void parseBuildVersions(String[] requestedVersions, VersionParseType parseType){
-        if(parseType == VersionParseType.DEFAULT){
-            List<String> tempList = Arrays.stream(requestedVersions).toList();
+    BuildInfo(String[] requestedVersions, VersionParseType parseType,
+              List<MinecraftVersion> minecraftVersions,
+              Map<String, MinecraftVersion> nmsVersions,
+              JavaVersionCollector jvm) {
+        this.minecraftVersions = minecraftVersions;
+        this.nmsVersions = nmsVersions;
+        this.jvm = jvm;
+
+        parseBuildVersions(requestedVersions, parseType);
+        checkJavaVersionRequirements();
+    }
+
+    private void parseBuildVersions(String[] requestedVersions, VersionParseType parseType) {
+        if (parseType == VersionParseType.DEFAULT) {
+            Set<String> requestedSet = Arrays.stream(requestedVersions)
+                    .map(String::trim)
+                    .collect(Collectors.toSet());
 
             buildVersions.addAll(minecraftVersions
                     .stream()
-                    .filter(mv -> tempList.contains(mv.getVersion()))
+                    .filter(mv -> requestedSet.contains(mv.getVersion()))
                     .toList());
             return;
         }
 
-        if(parseType == VersionParseType.ALL){
+        if (parseType == VersionParseType.ALL) {
             buildVersions.addAll(nmsVersions.values());
             return;
         }
 
-        // get all sub-major versions
-        if(parseType == VersionParseType.SUBVERSIONS) {
+        // get all sub-major versions matching the given prefixes
+        if (parseType == VersionParseType.SUBVERSIONS) {
+            Set<MinecraftVersion> matched = new LinkedHashSet<>();
             for (String version : requestedVersions) {
-                nmsVersions.values()
-                        .forEach(mv -> {
-                            if (mv.getVersion().startsWith(version))
-                                buildVersions.add(mv);
-                        });
+                String prefix = version.trim();
+                nmsVersions.values().forEach(mv -> {
+                    if (OsUtils.matchesVersionPrefix(mv.getVersion(), prefix)) {
+                        matched.add(mv);
+                    }
+                });
             }
+            buildVersions.addAll(matched);
             return;
         }
 
-        // get only the newest versions
+        // get only the newest patch version per (rev, major), preserving order
         Collection<MinecraftVersion> newestList = minecraftVersions
                 .stream()
                 .collect(Collectors.toMap(
-                        MinecraftVersion::getMajor,
+                        mv -> mv.getRev() + "." + mv.getMajor(),
                         mv -> mv,
-                        BinaryOperator.maxBy(Comparator.comparingInt(MinecraftVersion::getMinor))
+                        BinaryOperator.maxBy(Comparator.comparingInt(MinecraftVersion::getMinor)),
+                        LinkedHashMap::new
                 )).values();
 
         buildVersions.addAll(newestList);
     }
 
-    private void checkJavaVersionRequirements(){
+    private void checkJavaVersionRequirements() {
         buildVersions.forEach(build -> {
-            if(!jvm.hasRequiredJava(build.getJavaVersions())){
+            if (!jvm.hasRequiredJava(build.getJavaVersions())) {
                 deniedVersions.add(build);
             }
         });
 
-        buildVersions.remove(deniedVersions);
+        buildVersions.removeAll(deniedVersions);
     }
 
-    public List<MinecraftVersion> getDeniedVersions(){
+    public List<MinecraftVersion> getDeniedVersions() {
         return deniedVersions;
     }
 
-    public List<MinecraftVersion> getBuildVersions(){
+    public List<MinecraftVersion> getBuildVersions() {
         return buildVersions;
     }
 
-    public JavaVersionCollector getJvm(){
+    public JavaVersionCollector getJvm() {
         return jvm;
     }
 }
