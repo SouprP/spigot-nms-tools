@@ -11,17 +11,11 @@
 
     <artifactId>buildtools-cli</artifactId>
 
-    <properties>
-        <maven.compiler.source>21</maven.compiler.source>
-        <maven.compiler.target>21</maven.compiler.target>
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    </properties>
-
     <dependencies>
         <dependency>
             <groupId>me.souprpk</groupId>
             <artifactId>buildtools-shared</artifactId>
-            <version>1.0</version>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>commons-cli</groupId>
@@ -55,9 +49,10 @@
                         <filter>
                             <artifact>*:*</artifact>
                             <excludes>
-                                <!--<exclude>module-info.class</exclude>-->
                                 <exclude>assets/**</exclude>
-                                <exclude>META-INF/**</exclude>
+                                <exclude>META-INF/*.SF</exclude>
+                                <exclude>META-INF/*.DSA</exclude>
+                                <exclude>META-INF/*.RSA</exclude>
                             </excludes>
                         </filter>
                     </filters>
