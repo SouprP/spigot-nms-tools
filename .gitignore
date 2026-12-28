@@ -39,11 +39,14 @@ build/
 ### Mac OS ###
 .DS_Store
 
-# BuildTools / PortableGit
+# BuildTools / PortableGit / Maven
 PortableGit
 PortableGit.exe
 BuildTools.jar
+apache-maven-*
 **/dependency-reduced-pom.xml
 buildtools_dir
 workdir
+workid
+workidir
 **/cache.json

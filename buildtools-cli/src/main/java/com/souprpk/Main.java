@@ -4,7 +4,6 @@ import com.souprpk.build.BuildInfo;
 import com.souprpk.build.BuildThreadPool;
 import com.souprpk.enums.VersionParseType;
 import com.souprpk.obj.CacheJson;
-import com.souprpk.obj.MinecraftVersion;
 import com.souprpk.utils.OsUtils;
 import com.souprpk.utils.SpigotVersionCollector;
 import com.souprpk.utils.SystemSetup;
@@ -16,18 +15,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
-import java.util.List;
-import java.util.Map;
 
 public class Main {
     private static final String CLI = "java -jar buildtools-cli.jar";
     private static final String HEADER = "";
     private static final String FOOTER = "";
 
-    public static void main(String[] args) throws ParseException, IOException, InterruptedException {
+    public static void main(String[] args) throws IOException {
         Option help = new Option("h", "help", false, "prints this help message");
-        Option scan = new Option("ls", "list", true
-                , "Scans and lists available spigot versions (omits versions which are compatible with newer nms releases");
+        Option scan = new Option("ls", "list", true,
+                "Scans and lists available spigot versions (omits versions which are compatible with newer nms releases)");
         scan.setOptionalArg(true);
 
         Option versions = new Option("v", "versions", true, "which versions to compile, ex. 1.18,1.19.2");
@@ -39,109 +36,115 @@ public class Main {
 
         Option output = new Option("o", "output", true, "build output folder");
 
+        OptionGroup buildModeGroup = new OptionGroup();
+        buildModeGroup.addOption(versions);
+        buildModeGroup.addOption(allVersions);
+        buildModeGroup.addOption(subVersions);
+        buildModeGroup.addOption(newestVersions);
+
         Options options = new Options();
         options.addOption(help);
         options.addOption(scan);
-        options.addOption(versions);
-        options.addOption(allVersions);
-        options.addOption(subVersions);
-        options.addOption(newestVersions);
+        options.addOptionGroup(buildModeGroup);
         options.addOption(threads);
         options.addOption(output);
 
         HelpFormatter formatter = HelpFormatter.builder().get();
-        //        formatter.printHelp(CLI, HEADER, options, FOOTER, true);
-
         CommandLineParser parser = new DefaultParser();
-        CommandLine cmd = parser.parse(options, args);
+        CommandLine cmd;
 
+        try {
+            cmd = parser.parse(options, args);
+        } catch (ParseException e) {
+            System.err.println("Error: " + e.getMessage());
+            formatter.printHelp(CLI, HEADER, options, FOOTER, true);
+            return;
+        }
 
-        int thread_count = -1;
-        String[] versions_array = null;
-        String folder = "";
-
-        if (cmd.hasOption(help)) {
+        if (args.length == 0 || cmd.hasOption(help)) {
             formatter.printHelp(CLI, HEADER, options, FOOTER, true);
             return;
         }
 
         if (cmd.hasOption(scan)) {
             // get cache if available and then scan
-            CacheJson cache = new CacheJson().fromJson();
-            SpigotVersionCollector spigotCollector = new SpigotVersionCollector(cache);
+            CacheJson existingCache = new CacheJson().fromJson();
+            SpigotVersionCollector spigotCollector = new SpigotVersionCollector(existingCache);
 
             // optional args, may be null
-            String temp = cmd.getParsedOptionValue(scan);
-            String[] scanArgs;
-            if (temp != null)
-                scanArgs = temp.split(",");
-            else {
-                scanArgs = new String[]{};
-            }
+            String temp = cmd.getOptionValue(scan);
+            String[] scanArgs = temp != null
+                    ? Arrays.stream(temp.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toArray(String[]::new)
+                    : new String[]{};
 
-            // list all versions
+            // list all unique NMS versions
             spigotCollector.getNmsVersions().forEach((nms, version) -> {
-                if (scanArgs.length > 0 && Arrays.stream(scanArgs).noneMatch(arg -> version.getVersion().startsWith(arg)))
+                if (scanArgs.length > 0 && Arrays.stream(scanArgs)
+                        .noneMatch(arg -> OsUtils.matchesVersionPrefix(version.getVersion(), arg))) {
                     return;
+                }
 
                 System.out.println(OsUtils.formatStringLength(version.getVersion(), 10) + "->  " + version.getNmsVersion());
             });
 
-            // update cache
-            cache = new CacheJson(null, spigotCollector.getMinecraftVersions());
-            cache.toJson();
+            // update cache while preserving any previously cached Java list
+            CacheJson updatedCache = new CacheJson(
+                    existingCache != null ? existingCache.getJavaList() : null,
+                    spigotCollector.getMinecraftVersions()
+            );
+            updatedCache.toJson();
             return;
         }
 
-        if (cmd.hasOption(threads))
-            thread_count = cmd.getParsedOptionValue(threads);
+        int threadCount = -1;
+        if (cmd.hasOption(threads)) {
+            try {
+                threadCount = cmd.getParsedOptionValue(threads);
+            } catch (ParseException e) {
+                System.err.println("Invalid thread count: " + e.getMessage());
+                return;
+            }
+            if (threadCount != -1 && threadCount <= 0) {
+                System.err.println("Thread count must be a positive integer or -1 (all available).");
+                return;
+            }
+        }
 
+        String folder = "";
         if (cmd.hasOption(output)) {
             folder = cmd.getOptionValue(output);
             Path path = Paths.get(folder);
-            if (!Files.exists(path))
-                Files.createDirectory(path);
+            if (!Files.exists(path)) {
+                Files.createDirectories(path);
+            }
         }
 
-        if (!cmd.hasOption(versions) && !cmd.hasOption(subVersions) && !cmd.hasOption(newestVersions) && !cmd.hasOption(allVersions))
+        if (buildModeGroup.getSelected() == null) {
+            formatter.printHelp(CLI, HEADER, options, FOOTER, true);
             return;
-
-        // only option can be choosen
-        int choosen = 0;
-        if (cmd.hasOption(versions))
-            choosen++;
-        if (cmd.hasOption(subVersions))
-            choosen++;
-        if (cmd.hasOption(newestVersions))
-            choosen++;
-        if (cmd.hasOption(allVersions))
-            choosen++;
-
-        if (choosen > 1)
-            throw new RuntimeException("Choose only one option: -v, -av, -sv or -nv ");
+        }
 
         String temp = "";
         VersionParseType parseType = VersionParseType.DEFAULT;
         if (cmd.hasOption(versions)) {
-            temp = cmd.getParsedOptionValue(versions);
-        }else if(cmd.hasOption(allVersions)){
+            temp = cmd.getOptionValue(versions);
+        } else if (cmd.hasOption(allVersions)) {
             parseType = VersionParseType.ALL;
-        }else if(cmd.hasOption(subVersions)){
+        } else if (cmd.hasOption(subVersions)) {
             temp = cmd.getOptionValue(subVersions);
             parseType = VersionParseType.SUBVERSIONS;
-        }else{
+        } else {
             parseType = VersionParseType.NEWEST;
         }
 
-        // both -v and -av need to get split
-        versions_array = temp.split(",");
+        String[] versionsArray = temp.isEmpty() ? new String[]{} : temp.split(",");
 
         SystemSetup.downloadBuildTools(folder);
         SystemSetup.installPortableGit(folder);
         SystemSetup.installMavenBinaries(folder);
 
-        BuildInfo buildInfo = new BuildInfo(versions_array, parseType);
-        new BuildThreadPool(buildInfo, thread_count, folder);
+        BuildInfo buildInfo = new BuildInfo(versionsArray, parseType);
+        new BuildThreadPool(buildInfo, threadCount, folder);
     }
 
 }

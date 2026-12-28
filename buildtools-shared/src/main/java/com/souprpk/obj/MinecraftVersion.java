@@ -1,54 +1,75 @@
 package com.souprpk.obj;
 
-import java.util.Arrays;
+import java.util.Objects;
 
-public class MinecraftVersion implements Comparable<MinecraftVersion>{
+public class MinecraftVersion implements Comparable<MinecraftVersion> {
     private final String version;
-    private final Integer rev, major, minor;
+    private final int rev, major, minor;
     private final String nmsVersion;
     private final int[] javaVersions;
 
-    public MinecraftVersion(String version, String nmsVersion, int[] javaVersions){
+    public MinecraftVersion(String version, String nmsVersion, int[] javaVersions) {
+        if (version == null || version.isBlank())
+            throw new IllegalArgumentException("Version string cannot be null or blank");
+
+        String[] parts = version.split("\\.");
+        if (parts.length < 2 || parts.length > 3)
+            throw new IllegalArgumentException("Invalid Minecraft version format: " + version);
+
         this.version = version;
         this.nmsVersion = nmsVersion;
         this.javaVersions = javaVersions;
 
-        int[] temp = Arrays.stream(version.split("\\.")).mapToInt(Integer::parseInt).toArray();
-
-        rev = temp[0];
-        major = temp[1];
-        if(temp.length == 3)
-            minor = temp[2];
-        else
-            minor = 0;
+        this.rev = Integer.parseInt(parts[0]);
+        this.major = Integer.parseInt(parts[1]);
+        this.minor = parts.length == 3 ? Integer.parseInt(parts[2]) : 0;
     }
 
     @Override
     public int compareTo(MinecraftVersion other) {
         int result = Integer.compare(this.rev, other.rev);
-        if(result != 0)
+        if (result != 0)
             return result;
 
         result = Integer.compare(this.major, other.major);
-        if(result != 0)
+        if (result != 0)
             return result;
 
         return Integer.compare(this.minor, other.minor);
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o)
+            return true;
+        if (!(o instanceof MinecraftVersion that))
+            return false;
+        return rev == that.rev && major == that.major && minor == that.minor;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(rev, major, minor);
+    }
+
+    @Override
+    public String toString() {
+        return version + (nmsVersion != null ? " (" + nmsVersion + ")" : "");
     }
 
     public String getVersion() {
         return version;
     }
 
-    public Integer getRev() {
+    public int getRev() {
         return rev;
     }
 
-    public Integer getMajor() {
+    public int getMajor() {
         return major;
     }
 
-    public Integer getMinor() {
+    public int getMinor() {
         return minor;
     }
 

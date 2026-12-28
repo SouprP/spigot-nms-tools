@@ -1,8 +1,8 @@
 package com.souprpk.utils;
 
-import java.io.*;
+import java.io.BufferedInputStream;
+import java.io.IOException;
 import java.net.URI;
-import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,83 +23,94 @@ public class SystemSetup {
     public static final String PORTABLE_FILENAME = "PortableGit.exe";
     public static final String BUILDTOOLS_FILENAME = "BuildTools.jar";
 
-    public static boolean checkBuildToolsExist(String folder){
-        return new File(Path.of(folder, BUILDTOOLS_FILENAME).toUri()).exists();
+    public static boolean checkBuildToolsExist(String folder) {
+        return Files.exists(Path.of(folder, BUILDTOOLS_FILENAME));
     }
 
-    public static boolean checkPortableGitExists(String folder){
-        // folder not exists or is not directory
-        if(!Files.isDirectory(Path.of(folder, PORTABLE_FOLDER)))
+    public static boolean checkPortableGitExists(String folder) {
+        Path gitDir = Path.of(folder, PORTABLE_FOLDER);
+        if (!Files.isDirectory(gitDir))
             return false;
 
-        Stream<Path> entries = null;
-
-        try {
-            entries = Files.list(Path.of(folder, PORTABLE_FOLDER));
+        try (Stream<Path> entries = Files.list(gitDir)) {
+            return entries.findFirst().isPresent();
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
-
-        // not all required files are present? too bad!
-        if(entries.findFirst().isEmpty())
-            return false;
-
-        return true;
     }
 
-    private static boolean checkPortableGitInstallerExists(String folder){
-        // no .exe installer
-       // if(!Files.exists(Paths.get(folder, PORTABLE_FILENAME)))
-       //     return false;
+    public static boolean checkMavenExists(String folder) {
+        return Files.isDirectory(Path.of(folder, MAVEN_FOLDER, "bin"));
+    }
+
+    private static boolean checkPortableGitInstallerExists(String folder) {
         return Files.exists(Path.of(folder, PORTABLE_FILENAME));
     }
 
-    public static void downloadBuildTools(String folder){
-        if(checkBuildToolsExist(folder))
+    public static void downloadBuildTools(String folder) {
+        if (checkBuildToolsExist(folder))
             return;
 
         downloadFile(folder, BUILDTOOLS_FILENAME, BUILDTOOLS_URL);
     }
 
-   // private static void downloadPortableGit(String folder){
-   //     if(checkPortableGitInstallerExists(folder))
-   //         return;
-   //
-   //     downloadFile(folder, PORTABLE_FILENAME, PORTABLE_GIT_URL);
-   // }
-
-    public static void installPortableGit(String folder){
-        if(checkPortableGitInstallerExists(folder))
+    public static void installPortableGit(String folder) {
+        // PortableGit is only needed on Windows
+        if (!OsUtils.isWindows())
             return;
 
-        downloadFile(folder, PORTABLE_FILENAME, PORTABLE_GIT_URL);
-
-        if(checkPortableGitExists(folder))
+        if (checkPortableGitExists(folder))
             return;
+
+        if (!checkPortableGitInstallerExists(folder)) {
+            downloadFile(folder, PORTABLE_FILENAME, PORTABLE_GIT_URL);
+        }
 
         ProcessBuilder builder = new ProcessBuilder();
-        builder.directory(new File(folder));
+        builder.directory(Path.of(folder).toAbsolutePath().toFile());
         builder.command(
                 OsUtils.getCmd(),
                 OsUtils.getExecuteArg(),
                 PORTABLE_FILENAME,
                 "-y");
+        builder.redirectOutput(ProcessBuilder.Redirect.DISCARD);
+        builder.redirectError(ProcessBuilder.Redirect.DISCARD);
 
         try {
             Process process = builder.start();
-            process.waitFor();
+            int exitCode = process.waitFor();
+            if (exitCode != 0) {
+                throw new RuntimeException("PortableGit installer exited with code " + exitCode);
+            }
         } catch (IOException | InterruptedException e) {
-            throw new RuntimeException(e);
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            throw new RuntimeException("Failed to extract PortableGit", e);
         }
     }
 
-    public static void installMavenBinaries(String folder){
-        downloadFile(folder, MAVEN_FILENAME, MAVEN_URL);
+    public static void installMavenBinaries(String folder) {
+        if (checkMavenExists(folder))
+            return;
+
+        Path zipPath = Path.of(folder, MAVEN_FILENAME);
+        if (!Files.exists(zipPath)) {
+            downloadFile(folder, MAVEN_FILENAME, MAVEN_URL);
+        }
 
         try {
-            unzip(Path.of(folder, MAVEN_FILENAME), Path.of(folder));
+            unzip(zipPath, Path.of(folder));
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            throw new RuntimeException("Failed to extract Maven binaries", e);
+        }
+
+        // ZipInputStream doesn't restore Unix executable permissions
+        if (!OsUtils.isWindows()) {
+            Path mvnBin = Path.of(folder, MAVEN_FOLDER, "bin", "mvn");
+            if (Files.exists(mvnBin)) {
+                mvnBin.toFile().setExecutable(true);
+            }
         }
     }
 
@@ -109,17 +120,17 @@ public class SystemSetup {
             Files.createDirectories(destDirectory);
         }
 
+        Path normalizedDest = destDirectory.toAbsolutePath().normalize();
+
         try (ZipInputStream zis = new ZipInputStream(Files.newInputStream(zipFilePath))) {
             ZipEntry zipEntry = zis.getNextEntry();
 
             while (zipEntry != null) {
                 // resolve the new file path and normalize it to resolve any ".."
-                Path newFilePath = destDirectory.resolve(zipEntry.getName()).normalize();
+                Path newFilePath = normalizedDest.resolve(zipEntry.getName()).normalize();
 
-                // this can be skipped
-                // as maven is a trusted source
                 // guard against "Zip Slip" vulnerability
-                if (!newFilePath.startsWith(destDirectory.normalize())) {
+                if (!newFilePath.startsWith(normalizedDest)) {
                     throw new IOException("Zip entry is outside of the target dir: " + zipEntry.getName());
                 }
 
@@ -142,14 +153,19 @@ public class SystemSetup {
         }
     }
 
-    private static void downloadFile(String folder, String filename, String downloadUrl){
-        try{
-            URL url = new URI(downloadUrl).toURL();
-            BufferedInputStream inputStream = new BufferedInputStream(url.openStream());
-            Files.copy(inputStream, Path.of(folder, filename));
-            inputStream.close();
-        }catch (IOException | URISyntaxException ignored){
-//            e.printStackTrace();
+    private static void downloadFile(String folder, String filename, String downloadUrl) {
+        try {
+            Path targetDir = Path.of(folder).toAbsolutePath();
+            if (Files.notExists(targetDir)) {
+                Files.createDirectories(targetDir);
+            }
+
+            URL url = URI.create(downloadUrl).toURL();
+            try (BufferedInputStream inputStream = new BufferedInputStream(url.openStream())) {
+                Files.copy(inputStream, targetDir.resolve(filename), StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to download " + filename + " from " + downloadUrl, e);
         }
     }
 
